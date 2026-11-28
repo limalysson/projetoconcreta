@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestão de Estoque</title>
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Cabeçalho -->
+    <header class="app-header">
+      <div class="header-title">
+        <h1>Gestão de Estoque</h1>
+        <p class="header-subtitle">Controle de produtos, saldos e alertas de reposição</p>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="btn-export-csv" class="btn btn-secondary">
+          Exportar CSV
+        </button>
+        <button type="button" id="btn-backup-json" class="btn btn-secondary">
+          Backup JSON
+        </button>
+        <button type="button" id="btn-restore-json" class="btn btn-secondary">
+          Restaurar JSON
+        </button>
+        <input type="file" id="restore-file-input" accept="application/json,.json" class="hidden">
+        <button type="button" id="btn-history" class="btn btn-secondary">
+          Histórico
+        </button>
+        <button type="button" id="btn-new-product" class="btn btn-primary">
+          + Novo Produto
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <!-- Cards de KPIs -->
+      <section class="kpi-grid" aria-label="Indicadores de estoque">
+        <article class="kpi-card">
+          <span class="kpi-label">Total de Itens</span>
+          <strong id="kpi-total-items" class="kpi-value">0</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Valor Total em Estoque</span>
+          <strong id="kpi-total-value" class="kpi-value">R$ 0,00</strong>
+        </article>
+        <article class="kpi-card kpi-card--warning">
+          <span class="kpi-label">Estoque Baixo</span>
+          <strong id="kpi-low-stock" class="kpi-value">0</strong>
+        </article>
+        <article class="kpi-card kpi-card--danger">
+          <span class="kpi-label">Itens Esgotados</span>
+          <strong id="kpi-out-of-stock" class="kpi-value">0</strong>
+        </article>
+      </section>
+
+      <!-- Barra de Busca e Filtros -->
+      <section class="toolbar" aria-label="Busca e filtros">
+        <div class="search-group">
+          <label for="search-input" class="sr-only">Buscar por nome ou SKU</label>
+          <input
+            type="search"
+            id="search-input"
+            class="input"
+            placeholder="Buscar por nome ou SKU..."
+            autocomplete="off"
+          >
+        </div>
+        <div class="filter-group">
+          <label for="filter-category" class="sr-only">Filtrar por categoria</label>
+          <select id="filter-category" class="select">
+            <option value="">Todas as categorias</option>
+          </select>
+
+          <label for="filter-status" class="sr-only">Filtrar por status</label>
+          <select id="filter-status" class="select">
+            <option value="">Todos os status</option>
+            <option value="NORMAL">Normal</option>
+            <option value="BAIXO">Estoque Baixo</option>
+            <option value="ESGOTADO">Esgotado</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- Tabela de Produtos -->
+      <section class="table-card" aria-label="Listagem de produtos">
+        <div class="table-responsive">
+          <table class="inventory-table">
+            <thead>
+              <tr>
+                <th>SKU</th>
+                <th>Produto</th>
+                <th>Categoria</th>
+                <th>Quantidade</th>
+                <th>Mínimo</th>
+                <th>Preço Unit.</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="products-tbody">
+              <tr>
+                <td colspan="8" class="empty-state">
+                  Nenhum produto carregado.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal de Cadastro / Edição de Produto -->
+  <div id="product-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="product-modal-title" class="modal-title">Novo Produto</h2>
+        <button type="button" class="modal-close" data-close-modal="product-modal" aria-label="Fechar modal">&times;</button>
+      </div>
+      <form id="product-form" novalidate>
+        <div class="modal-body">
+          <input type="hidden" id="product-id" name="id">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="product-sku" class="form-label">SKU *</label>
+              <input type="text" id="product-sku" name="sku" class="input" required placeholder="Ex.: PRD-001">
+            </div>
+            <div class="form-group">
+              <label for="product-category" class="form-label">Categoria *</label>
+              <input type="text" id="product-category" name="categoria" class="input" required placeholder="Ex.: Periféricos">
+            </div>
+            <div class="form-group form-group--full">
+              <label for="product-name" class="form-label">Nome do Produto *</label>
+              <input type="text" id="product-name" name="nome" class="input" required placeholder="Ex.: Teclado Mecânico">
+            </div>
+            <div class="form-group">
+              <label for="product-quantity" class="form-label">Quantidade *</label>
+              <input type="number" id="product-quantity" name="quantidade" class="input" min="0" step="1" required value="0">
+            </div>
+            <div class="form-group">
+              <label for="product-min-stock" class="form-label">Estoque Mínimo *</label>
+              <input type="number" id="product-min-stock" name="estoqueMinimo" class="input" min="0" step="1" required value="5">
+            </div>
+            <div class="form-group form-group--full">
+              <label for="product-price" class="form-label">Preço Unitário (R$) *</label>
+              <input type="number" id="product-price" name="precoUnitario" class="input" min="0" step="0.01" required value="0.00">
+            </div>
+          </div>
+          <p id="product-form-error" class="form-error" role="alert"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="product-modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Produto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de Movimentação de Estoque -->
+  <div id="movement-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="movement-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="movement-modal-title" class="modal-title">Movimentar Estoque</h2>
+        <button type="button" class="modal-close" data-close-modal="movement-modal" aria-label="Fechar modal">&times;</button>
+      </div>
+      <form id="movement-form" novalidate>
+        <div class="modal-body">
+          <input type="hidden" id="movement-product-id" name="produtoId">
+          <input type="hidden" id="movement-type" name="tipo">
+          <div id="movement-summary" class="movement-summary">
+            Produto selecionado: <strong id="movement-product-name">-</strong><br>
+            Saldo atual: <strong id="movement-current-qty">0</strong>
+          </div>
+          <div class="form-grid">
+            <div class="form-group form-group--full">
+              <label for="movement-quantity" class="form-label">Quantidade *</label>
+              <input type="number" id="movement-quantity" name="quantidade" class="input" min="1" step="1" required value="1">
+            </div>
+            <div class="form-group form-group--full">
+              <label for="movement-reason" class="form-label">Motivo *</label>
+              <input type="text" id="movement-reason" name="motivo" class="input" required placeholder="Ex.: Reposição de fornecedor / Venda #123">
+            </div>
+          </div>
+          <p id="movement-form-error" class="form-error" role="alert"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="movement-modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Confirmar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de Histórico de Movimentações -->
+  <div id="history-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="history-modal-title">
+    <div class="modal modal--wide">
+      <div class="modal-header">
+        <h2 id="history-modal-title" class="modal-title">Histórico de Movimentações</h2>
+        <button type="button" class="modal-close" data-close-modal="history-modal" aria-label="Fechar modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="table-responsive">
+          <table class="inventory-table">
+            <thead>
+              <tr>
+                <th>Data / Hora</th>
+                <th>Produto</th>
+                <th>Tipo</th>
+                <th>Quantidade</th>
+                <th>Motivo</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody">
+              <tr>
+                <td colspan="5" class="empty-state">Nenhuma movimentação registrada.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="history-modal">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
